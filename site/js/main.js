@@ -73,7 +73,9 @@ if('serviceWorker' in navigator)addEventListener('load',()=>{
   navigator.serviceWorker.addEventListener('controllerchange',()=>{
     if(avaitDeja)banniereMaj(); else avaitDeja=true;
   });
-  navigator.serviceWorker.register('sw.js').catch(()=>{});
+  /* Résolu depuis le document : dans un module, un chemin relatif se lirait
+     par rapport à /js/ et viserait un fichier qui n'existe pas. */
+  navigator.serviceWorker.register(new URL('sw.js',document.baseURI)).catch(()=>{});
 });
 
 /* démarrage */
