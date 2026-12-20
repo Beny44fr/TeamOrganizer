@@ -8,6 +8,9 @@ export const esc=s=>String(s==null?'':s).replace(/[&<>"']/g,c=>({'&':'&amp;','<'
 export const COARSE=(()=>{try{return matchMedia('(pointer:coarse)').matches}catch(e){return false}})();
 
 export const TAP=COARSE?'Touchez':'Cliquez', tap=COARSE?'touchez':'cliquez';
+/* Feuille de partage du système : elle évite le détour copier — changer d'app —
+   coller pour envoyer une convocation. Absente sur la plupart des ordinateurs. */
+export const CANSHARE=typeof navigator!=='undefined'&&!!navigator.share;
 
 export function uid(){return Math.random().toString(36).slice(2,10)}
 
@@ -37,6 +40,10 @@ export function rel(d){
   if(j>=8&&j<31)return 'dans '+j+' jours';
   return '';
 }
+/* Entre deux et sept jours, rel() renvoie le jour de la semaine — déjà présent
+   partout où la date est écrite en toutes lettres. On ne répète pas :
+   « mercredi 23 décembre · mercredi » devenait illisible. */
+export const relSi=d=>{const r=rel(d);return r&&frDate(d).startsWith(r)?'':r};
 
 /* Date du jour au format AAAA-MM-JJ, en heure locale. toISOString() donnerait
    la date UTC : en France, encore la veille entre minuit et 1 ou 2 h du matin. */

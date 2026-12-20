@@ -23,10 +23,5 @@
 <body>
 <div id="app"></div>
 <script type="module" src="js/main.js"></script>
-<script>
-/* Service worker : l'application reste utilisable au gymnase, sans réseau. */
-if('serviceWorker' in navigator)
-  window.addEventListener('load',()=>navigator.serviceWorker.register('sw.js').catch(()=>{}));
-</script>
 </body>
 </html>

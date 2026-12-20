@@ -25,7 +25,8 @@ lancement, un parcours guidé en trois étapes met l'outil en route.
   que toutes les familles ne sont pas passées.
 - **Équité** — répartition visuelle par famille, familles des coachs exemptées.
 - **Convocations** — message généré depuis un modèle modifiable, ou réécrit à la main
-  pour un match donné.
+  pour un match donné. Sur téléphone, **Partager** l'envoie directement vers WhatsApp
+  par la feuille du système ; ailleurs il reste la copie.
 - **Absences** — trois états par joueur : non retenu, convoqué, absent.
 - **Planification groupée** — attribution de plusieurs matchs d'un coup, avec aperçu
   avant application.
@@ -33,6 +34,12 @@ lancement, un parcours guidé en trois étapes met l'outil en route.
 - **Téléphone et ordinateur** — même page pour les deux : deux colonnes sur grand
   écran, cibles resserrées à la souris, boîtes de dialogue centrées, Échap pour
   fermer et Ctrl+Entrée pour valider.
+- **Recherche** — au-delà de sept personnes, un champ filtre joueurs et coachs par
+  nom, prénom ou commune.
+- **Mise à jour** — quand une nouvelle version est déployée, l'application installée
+  propose de recharger au lieu de rester sur l'ancienne.
+- **Accessibilité** — l'état de chaque joueur (convoqué, absent, non retenu) est
+  annoncé et ne repose pas sur la seule couleur ; tout est atteignable au clavier.
 
 ## Déploiement
 
@@ -109,6 +116,13 @@ Les boutons du HTML généré appellent les actions par `onclick="BB.nom()"` ;
 Le guide se relance à tout moment depuis **Réglages → Revoir le guide de démarrage**,
 sans rien effacer.
 
+## Suppressions et annulation
+
+Supprimer un joueur, un coach ou un match ne demande pas de confirmation : l'action
+est immédiate et un bandeau **Annuler** la défait pendant huit secondes. Deux actions
+font exception et demandent toujours confirmation, parce qu'elles remplacent
+l'ensemble des données : **Tout effacer** et **Restaurer une sauvegarde**.
+
 ## Stockage des données
 
 Les données sont écrites dans le `localStorage` du navigateur. Conséquences à
@@ -120,6 +134,18 @@ connaître :
 
 Exportez régulièrement une sauvegarde JSON depuis **Réglages**, et restaurez-la
 depuis le même écran.
+
+## Design
+
+Les surfaces sont en verre : fond translucide, flou de ce qui passe derrière, liseré
+clair sur l'arête haute pour l'épaisseur, voile de lumière rasante et ombre portée.
+Trois variables portent le tout dans `css/styles.css` — `--blur`, `--edge`,
+`--sheen` — et s'appliquent partout de la même façon.
+
+Pas de réfraction : elle demanderait des filtres SVG coûteux en batterie et mal
+rendus hors de Safari. Quand le système demande des fonds opaques
+(`prefers-reduced-transparency`), flous et voiles sont retirés au profit de surfaces
+pleines.
 
 ## Dépendance
 

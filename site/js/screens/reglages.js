@@ -8,7 +8,7 @@ import {TPL_DOM, TPL_EXT} from '../domain/message.js';
 import {byNom, coachName, contacts, migrate, pre, salles, sortedMatches, staffOf, times} from '../domain/model.js';
 import {counts} from '../domain/roulements.js';
 import {sheet, snap, toast} from '../ui/components.js';
-import {download, dzHtml, loadXLSX, wireDrop} from '../ui/files.js';
+import {download, dzHtml, loadXLSX, shareFile, wireDrop} from '../ui/files.js';
 import {applySalles, sRow} from '../ui/forms.js';
 import {render} from './layout.js';
 
@@ -173,16 +173,19 @@ export const reglagesActions={
    }).catch(()=>toast('Export impossible hors ligne'));
  },
 
- ics(id){
+ async ics(id){
    const list=id?[S.matches.find(x=>x.id===id)]:sortedMatches();
    if(!list.length||!list[0]){toast('Aucun match');return}
    const txt=buildIcs(list);
    if(!txt.includes('BEGIN:VEVENT')){toast('Date ou heure manquante');return}
+   const nom=id?'match-'+(list[0].date||'')+'.ics'
+              :'calendrier-'+(S.settings.equipe||'equipe').replace(/\W+/g,'-')+'.ics';
    try{
-     download(id?'match-'+(list[0].date||'')+'.ics':'calendrier-'+(S.settings.equipe||'equipe').replace(/\W+/g,'-')+'.ics',
-              txt,'text/calendar;charset=utf-8');
-     toast(id?'Événement téléchargé':'Calendrier téléchargé','check');
-   }catch(e){toast('Téléchargement impossible')}
+     /* Sur téléphone la feuille de partage ouvre directement l'app Agenda ;
+        ailleurs le fichier est simplement téléchargé. */
+     const r=await shareFile(nom,txt,'text/calendar;charset=utf-8',S.settings.equipe||'Calendrier');
+     if(r==='telechargement')toast(id?'Événement téléchargé':'Calendrier téléchargé','check');
+   }catch(e){toast('Partage impossible')}
  },
 
  exportJson(){

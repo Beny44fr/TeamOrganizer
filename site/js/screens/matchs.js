@@ -1,20 +1,20 @@
 /* Calendrier et fiche d'un match : convocations, coachs présents,
    roulements, texte de la convocation, import du calendrier. */
 import {I} from '../core/icons.js';
-import {S, save, view} from '../core/state.js';
-import {aujourdhui, COARSE, dayName, dayNum, esc, frDate, normHeure, rel, tap, TAP, toHM, toMin, uid} from '../core/utils.js';
+import {S, save, setS, view} from '../core/state.js';
+import {aujourdhui, CANSHARE, COARSE, dayName, dayNum, esc, frDate, normHeure, normTxt, relSi, tap, TAP, toHM, toMin, uid} from '../core/utils.js';
 import {buildMsg, msgOf} from '../domain/message.js';
 import {coachName, curMatch, estPasse, full, initials, isStaffFam, nbTransport, pre, registerSalle, salleAdr, salles, sortedMatches, times} from '../domain/model.js';
 import {counts, cycle, suggest} from '../domain/roulements.js';
 import {estimTrajet, mapsUrl} from '../domain/trajets.js';
-import {copyText, sheet, snap, toast} from '../ui/components.js';
+import {copyText, shareText, sheet, snap, toast} from '../ui/components.js';
 import {dropZone, dzHtml, splitLines} from '../ui/files.js';
 import {render} from './layout.js';
 
 function matchRow(m,next){
   const t=times(m), dom=m.lieu==='domicile';
   const d1=dom?(m.bar||[]).length>=2:(m.transport||[]).length>=nbTransport(m);
-  const r=rel(m.date);
+  const r=relSi(m.date);
   return `<button class="match${next?' is-next':''}" onclick="BB.open('${m.id}')">
     <div class="mdate"><b>${dayNum(m.date)}</b><span>${dayName(m.date)}</span></div>
     <div class="mbody">
@@ -32,7 +32,7 @@ function matchRow(m,next){
 }
 
 function heroCard(m){
-  const t=times(m), dom=m.lieu==='domicile', r=rel(m.date);
+  const t=times(m), dom=m.lieu==='domicile', r=relSi(m.date);
   const d=new Date(m.date+'T12:00:00');
   const quand=(isNaN(d)?'':d.toLocaleDateString('fr-FR',{weekday:'long',day:'numeric',month:'long'}));
   const manque=[];
@@ -87,7 +87,11 @@ export function matchDetail(){
   const conv=pool.map(p=>{
     const isC=(m.convoques||[]).includes(p.id), isA=(m.absents||[]).includes(p.id);
     const et=isC?'c':(isA?'a':''), n=(c[p.id]||{}).convocs||0;
+    /* L'état ne se lit pas qu'à la couleur : il est écrit dans le nom annoncé,
+       pour un lecteur d'écran comme pour qui distingue mal les teintes. */
+    const etat=isC?'convoqué':(isA?'absent':'non retenu');
     return `<button class="jchip" data-et="${et}" onclick="BB.cycleConv('${p.id}')"
+      aria-label="${esc(full(p.id))} — ${etat}, ${n} convocation${n>1?'s':''}"
       title="${esc(full(p.id))} — ${n} convocation${n>1?'s':''}${isA?' · noté absent':''}">
       <span class="jav">${isC?I('check',15):(isA?I('ban',15):esc(initials(p)))}</span>
       <span class="jnm">${esc(pre(p.id))}</span>
@@ -132,7 +136,7 @@ export function matchDetail(){
     <div class="card-h">
       <div style="min-width:0">
         <h3>${esc(m.adversaire||'Adversaire ?')}</h3>
-        <div class="tiny" style="text-transform:capitalize">${esc(frDate(m.date))}${rel(m.date)?' · '+esc(rel(m.date)):''}</div>
+        <div class="tiny" style="text-transform:capitalize">${esc(frDate(m.date))}${relSi(m.date)?' · '+esc(relSi(m.date)):''}</div>
       </div>
       <span class="pill ${dom?'dom':'ext'}">${dom?'Domicile':'Extérieur'}</span>
     </div>
@@ -197,13 +201,18 @@ export function matchDetail(){
     ${m.msg!=null?'<span class="pill">texte modifié</span>':''}
     <button class="link subtle" style="margin-left:auto;text-transform:none;letter-spacing:0" onclick="BB.editMsg()">${I('edit',15)} Modifier</button>
   </div>
-  <div class="msg" onclick="BB.editMsg()" title="${COARSE?'Toucher':'Cliquer'} pour modifier">${esc(msgOf(m))}</div>
+  <button type="button" class="msg" onclick="BB.editMsg()"
+    aria-label="Modifier le texte de la convocation"
+    title="${COARSE?'Toucher':'Cliquer'} pour modifier">${esc(msgOf(m))}</button>
   ${m.msg!=null?`<div class="warn" style="display:flex;gap:10px;align-items:center;flex-wrap:wrap">
     <span style="flex:1;min-width:160px">Ce texte a été écrit à la main : il ne suit plus les changements de convocation ou de tours.</span>
     <button class="btn sm ghost" onclick="BB.resetMsg()">${I('undo',15)} Régénérer</button>
   </div>`:''}
   <div class="actionbar">
-    <button class="btn wide" onclick="BB.copyMsg()">${I('copy')} Copier la convocation</button>
+    ${CANSHARE
+      ? `<button class="btn" style="flex:2" onclick="BB.shareMsg()">${I('share')} Partager</button>
+         <button class="btn ghost" onclick="BB.copyMsg()">${I('copy')} Copier</button>`
+      : `<button class="btn wide" onclick="BB.copyMsg()">${I('copy')} Copier la convocation</button>`}
   </div>
   </div></div>`;
 }
@@ -286,6 +295,11 @@ export const matchActions={
    const m=curMatch();
    copyText(msgOf(m));toast('Convocation copiée','check');
  },
+ async shareMsg(){
+   const m=curMatch();
+   const r=await shareText(msgOf(m),(S.settings.equipe||'Convocation')+' — '+(m.adversaire||''));
+   if(r==='copie')toast('Convocation copiée','check');
+ },
 
  editMsg(){
    const m=curMatch();
@@ -311,7 +325,6 @@ export const matchActions={
 
  resetMsg(){
    const m=curMatch();
-   if(!confirm('Régénérer le texte à partir du modèle ? Vos modifications seront perdues.'))return;
    const av=snap();
    delete m.msg;save();render();toast('Texte régénéré','check',av);
  },
@@ -329,10 +342,9 @@ export const matchActions={
 
  delMatch(id){
    const m=S.matches.find(x=>x.id===id);
-   if(!confirm('Supprimer le match contre '+((m&&m.adversaire)||'?')+' ?'))return;
    const av=snap();
    S.matches=S.matches.filter(x=>x.id!==id);view.match=null;save();render();
-   toast('Match supprimé','trash',av);
+   toast('Match contre '+((m&&m.adversaire)||'?')+' supprimé','trash',av);
  },
 
  importMatches(){
@@ -352,7 +364,15 @@ export const matchActions={
      ov.querySelector('#c_ok').onclick=()=>{
        const r=rows||splitLines(ov.querySelector('#c_t').value);
        if(!r||!r.length){toast('Rien à importer');return}
-       let n=0;
+       /* Photographie prise avant la boucle : elle crée aussi des salles au
+          passage, et « Annuler » doit toutes les retirer. */
+       const av=snap();
+       let n=0, dbl=0;
+       /* Un match déjà au calendrier — même date, même heure, même adversaire —
+          n'est pas réimporté. Sans cela, relancer le fichier de la saison
+          dupliquait tout et faussait en silence les compteurs d'équité. */
+       const cleM=x=>x.date+'|'+normHeure(x.heure||'')+'|'+normTxt(x.adversaire||'');
+       const vus=new Set(S.matches.map(cleM));
        r.forEach((c,i)=>{
          if(i===0&&/date/i.test(c[0]||''))return;
          const d=/^(\d{1,2})\/(\d{1,2})\/(\d{4})$/.exec((c[0]||'').trim());
@@ -375,10 +395,19 @@ export const matchActions={
            const e=estimTrajet(m.depart,m.adresse);
            if(e)m.trajet=e.min;
          }
+         if(vus.has(cleM(m))){dbl++;return}
+         vus.add(cleM(m));
          S.matches.push(m);n++;
        });
-       if(!n){toast('Aucune date reconnue');return}
-       save();ov.remove();render();toast(n+' match(s) importé(s)','check');
+       if(!n){
+         /* Rien d'ajouté : on remet l'état d'avant, car la boucle a pu créer
+            une salle avant de reconnaître le doublon. */
+         setS(JSON.parse(av));
+         toast(dbl?'Ces '+dbl+' match'+(dbl>1?'s sont déjà':' est déjà')+' au calendrier':'Aucune date reconnue');
+         return;
+       }
+       save();ov.remove();render();
+       toast(n+' match'+(n>1?'s importés':' importé')+(dbl?', '+dbl+' déjà présent'+(dbl>1?'s':''):''),'check',av);
      };
    });
  },

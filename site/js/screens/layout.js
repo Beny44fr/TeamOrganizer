@@ -11,6 +11,19 @@ import {onboardingView} from './onboarding.js';
 import {recapView} from './recap.js';
 import {settingsView} from './reglages.js';
 
+/* Le fond de la barre d'onglets s'affermit dès que du contenu passe dessous.
+   Suivre le seul événement de défilement ne suffit pas : un scrollTo() programmé
+   n'en émet pas toujours, et la barre restait affermie en haut d'un écran qu'on
+   vient d'ouvrir. On resynchronise donc aussi après chaque rendu. */
+let defile=null;
+function majDefilement(){
+  const v=scrollY>8;
+  if(v===defile)return;
+  defile=v;
+  document.body.classList.toggle('scrolled',v);
+}
+addEventListener('scroll',majDefilement,{passive:true});
+
 export function render(){
   if(S.settings.onboarding){onboardingView();return}
   const y=window.scrollY, n=todo();
@@ -34,6 +47,8 @@ export function render(){
     view.tab==='equite'?equityView():settingsView()
   }</main>`;
   window.scrollTo(0,y);
+  /* à la frame suivante : go() repositionne en haut juste après render() */
+  requestAnimationFrame(majDefilement);
 }
 
 export function go(t){view.tab=t;view.match=null;render();window.scrollTo(0,0)}

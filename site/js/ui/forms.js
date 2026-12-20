@@ -59,7 +59,7 @@ export function sRow(sa){
   return `<div class="salle" data-id="${esc(sa.id||uid())}" data-nom="${esc(sa.nom||'')}">
     <div class="s-top">
       <input class="s-nom" placeholder="Nom de la salle" value="${esc(sa.nom||'')}">
-      <button class="btn ghost s-del" title="Retirer cette salle">${I('trash',16)}</button>
+      <button class="btn ghost s-del" aria-label="Retirer cette salle" title="Retirer cette salle">${I('trash',16)}</button>
     </div>
     <input class="s-adr" placeholder="Adresse (facultatif)" value="${esc(sa.adresse||'')}">
     <div class="s-bot">

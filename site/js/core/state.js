@@ -7,7 +7,7 @@ const KEY='basket-referent-v1';
 
 export const $=document.getElementById('app');
 
-export let S=null, view={tab:'matchs',match:null,expP:null,expC:null}, mem={};
+export let S=null, view={tab:'matchs',match:null,expP:null,expC:null,q:''}, mem={};
 
 /* Stockage : API window.storage si la page tourne comme artefact Claude, sinon
    localStorage du navigateur, sinon mémoire volatile (stockage bloqué). */

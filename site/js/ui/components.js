@@ -69,3 +69,15 @@ export function toast(t,ic,undoJson){
   ($||document.body).appendChild(d);
   setTimeout(()=>d.remove(),undoJson?8000:2200);
 }
+
+/* Ouvre la feuille de partage du système, et retombe sur la copie quand elle
+   n'existe pas. Renvoie ce qui a été fait, pour que l'appelant choisisse son
+   message : 'partage', 'copie' ou 'annule'. */
+export async function shareText(txt,titre){
+  if(navigator.share){
+    try{await navigator.share(titre?{title:titre,text:txt}:{text:txt});return 'partage'}
+    catch(e){if(e&&e.name==='AbortError')return 'annule'}
+  }
+  copyText(txt);
+  return 'copie';
+}

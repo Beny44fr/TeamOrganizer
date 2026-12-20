@@ -1,5 +1,5 @@
 /* Cache minimal : l'application reste utilisable sans réseau, au gymnase par exemple. */
-const CACHE = 'equipe-v3';
+const CACHE = 'equipe-v4';
 /* Tous les fichiers de l'application : sans eux, la première visite hors ligne
    échouerait. À compléter à chaque nouveau module. */
 const FILES = [

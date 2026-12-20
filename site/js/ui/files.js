@@ -116,3 +116,17 @@ export function download(nom,contenu,type){
   a.download=nom;a.click();
   setTimeout(()=>URL.revokeObjectURL(a.href),4000);
 }
+
+/* Partage un fichier par la feuille du système — pratique pour envoyer le
+   calendrier vers l'app Agenda du téléphone — sinon le télécharge. */
+export async function shareFile(nom,contenu,type,titre){
+  try{
+    const f=new File([contenu],nom,{type});
+    if(navigator.canShare&&navigator.canShare({files:[f]})){
+      await navigator.share({files:[f],title:titre||nom});
+      return 'partage';
+    }
+  }catch(e){if(e&&e.name==='AbortError')return 'annule'}
+  download(nom,contenu,type);
+  return 'telechargement';
+}

@@ -2,9 +2,9 @@
    récupération des numéros pour un groupe WhatsApp. */
 import {I} from '../core/icons.js';
 import {S, save, view} from '../core/state.js';
-import {esc, tap, uid} from '../core/utils.js';
+import {CANSHARE, esc, normTxt, tap, uid} from '../core/utils.js';
 import {byNom, coachName, contacts, full, importTeam, initials, isTeamFile, normContacts, P, pruneRefs, ST, staffName, staffOf} from '../domain/model.js';
-import {copyText, sheet, snap, toast} from '../ui/components.js';
+import {copyText, shareText, sheet, snap, toast} from '../ui/components.js';
 import {dropZone, dzHtml, splitLines} from '../ui/files.js';
 import {addContactRow, cRow, readContactRows} from '../ui/forms.js';
 import {render} from './layout.js';
@@ -17,7 +17,13 @@ function contactLines(p){
 }
 
 export function playersView(){
-  const list=[...S.players].sort(byNom);
+  /* Recherche sur le nom, le prénom et la commune, accents et casse ignorés.
+     Elle filtre les deux colonnes à la fois : chercher « Montbert » montre les
+     joueurs et les coachs de la commune. */
+  const q=normTxt(view.q||'');
+  const colle=x=>normTxt([x.prenom,x.nom,x.commune].filter(Boolean).join(' '));
+  const vu=x=>!q||colle(x).includes(q);
+  const tous=[...S.players].sort(byNom), list=tous.filter(vu);
   const rows=list.map(p=>{
     const open=view.expP===p.id, nb=contacts(p.tels).length+contacts(p.mails).length;
     return `<button class="prow" onclick="BB.expP('${p.id}')">
@@ -35,7 +41,8 @@ export function playersView(){
       </div></div>`:''}`;
   }).join('');
 
-  const srows=S.staff.map(s=>{
+  const staffVus=S.staff.filter(vu);
+  const srows=staffVus.map(s=>{
     const open=view.expC===s.id;
     return `<button class="prow" onclick="BB.expC('${s.id}')">
       <span class="avatar c">${esc(((s.prenom||'')[0]||'')+((s.nom||'')[0]||''))}</span>
@@ -60,11 +67,20 @@ export function playersView(){
     <button class="btn ghost" onclick="BB.importPlayers()">${I('up')} Importer</button>
   </div>
   <button class="btn ghost wide" style="margin-bottom:12px" onclick="BB.numeros()">${I('phone')} Récupérer les numéros pour le groupe WhatsApp</button>
+  ${(tous.length+S.staff.length)>7?`<div class="sb">
+    <span class="sb-ic">${I('search',17)}</span>
+    <input id="pl_q" type="search" value="${esc(view.q||'')}" autocomplete="off"
+      placeholder="Rechercher un joueur, un coach, une commune"
+      aria-label="Rechercher dans l'effectif" oninput="BB.search(this.value)">
+    ${view.q?`<button class="sb-x" onclick="BB.search('')" aria-label="Effacer la recherche">${I('x',16)}</button>`:''}
+  </div>`:''}
   </div>
   <div class="col">
   <div class="card">
-    <div class="card-h"><h3>Joueurs</h3><span class="tiny">${S.players.length}</span></div>
-    ${rows||`<div class="empty">${I('users',30)}<b>Effectif vide</b>Saisissez les joueurs ou importez votre liste.</div>`}
+    <div class="card-h"><h3>Joueurs</h3><span class="tiny">${q?list.length+' sur '+tous.length:tous.length}</span></div>
+    ${rows||(q
+      ? `<div class="empty">${I('search',30)}<b>Aucun joueur trouvé</b>Aucun nom ne correspond à « ${esc(view.q)} ».</div>`
+      : `<div class="empty">${I('users',30)}<b>Effectif vide</b>Saisissez les joueurs ou importez votre liste.</div>`)}
   </div>
   </div>
   <div class="col">
@@ -72,12 +88,23 @@ export function playersView(){
   <div class="card">
     <div class="card-h"><h3>Coachs de l'équipe</h3>
       <button class="btn sm ghost" onclick="BB.editStaff()">${I('plus',15)} Ajouter</button></div>
-    ${srows||`<div class="empty">${I('board',30)}<b>Aucun coach</b>Ajoutez-les : ils apparaîtront dans les convocations.</div>`}
+    ${srows||(q
+      ? `<div class="empty">${I('search',30)}<b>Aucun coach trouvé</b>Aucun nom ne correspond à « ${esc(view.q)} ».</div>`
+      : `<div class="empty">${I('board',30)}<b>Aucun coach</b>Ajoutez-les : ils apparaîtront dans les convocations.</div>`)}
   </div>
   </div></div>`;
 }
 
 export const effectifActions={
+ /* Le rendu reconstruit l'écran : on rend la main au champ, curseur en bout,
+    sinon la frappe s'arrête au premier caractère. */
+ search(v){
+   view.q=v;render();
+   const i=document.querySelector('#pl_q');
+   if(!i)return;
+   i.focus();
+   try{i.setSelectionRange(i.value.length,i.value.length)}catch(e){}
+ },
  expP(id){view.expP=view.expP===id?null:id;render()},
 
  expC(id){view.expC=view.expC===id?null:id;render()},
@@ -126,7 +153,10 @@ export const effectifActions={
        </div>
        <label class="f"><span>${l.length} numéro${l.length>1?'s':''}</span>
          <textarea id="nu_t" readonly style="min-height:150px;font-family:ui-monospace,Menlo,monospace">${esc(txt)}</textarea></label>
-       <button class="btn wide" data-c="1"${l.length?'':' disabled'}>${I('copy',18)} Copier les ${l.length} numéros</button>
+       <div class="row">
+         ${CANSHARE?`<button class="btn" style="flex:2" data-sh="1"${l.length?'':' disabled'}>${I('share',18)} Partager</button>`:''}
+         <button class="btn${CANSHARE?' ghost':' wide'}" style="flex:1" data-c="1"${l.length?'':' disabled'}>${I('copy',18)} Copier${CANSHARE?'':' les '+l.length+' numéros'}</button>
+       </div>
      </div></div>
      <div class="sec-title">${I('users',17)} Détail</div>
      <div class="card">${l.length?l.map(o=>`<div class="prow" style="min-height:52px">
@@ -136,6 +166,11 @@ export const effectifActions={
 
      box.querySelectorAll('[data-o]').forEach(c=>c.onchange=()=>{st[c.dataset.o]=c.checked;draw()});
      box.querySelectorAll('[data-s]').forEach(b=>b.onclick=()=>{st.sep=b.dataset.s;draw()});
+     const sh=box.querySelector('[data-sh]');
+     if(sh)sh.onclick=async()=>{
+       const r=await shareText(txt,l.length+' numéros');
+       if(r==='copie')toast(l.length+' numéros copiés','check');
+     };
      const cp=box.querySelector('[data-c]');
      if(cp)cp.onclick=()=>{
        copyText(txt);
@@ -185,11 +220,10 @@ export const effectifActions={
        };
        const d=ov.querySelector('#p_del');
        if(d)d.onclick=()=>{
-         if(!confirm('Supprimer ce joueur ?'))return;
          const av=snap();
          S.players=S.players.filter(x=>x.id!==id);
          S.matches.forEach(m=>['convoques','absents','transport','bar','lavage'].forEach(k=>m[k]=(m[k]||[]).filter(x=>x!==id)));
-         save();ov.remove();render();toast('Joueur supprimé','trash',av);
+         save();ov.remove();render();toast((p.prenom||'Joueur')+' supprimé','trash',av);
        };
      });
  },
@@ -238,7 +272,6 @@ export const effectifActions={
        };
        const d=ov.querySelector('#k_del');
        if(d)d.onclick=()=>{
-         if(!confirm('Supprimer ce coach ?'))return;
          const av=snap();
          S.staff=S.staff.filter(x=>x.id!==id);
          S.matches.forEach(m=>m.staff=(m.staff||[]).filter(x=>x!==id));
