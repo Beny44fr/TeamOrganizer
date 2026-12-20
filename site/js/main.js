@@ -66,17 +66,11 @@ function banniereMaj(){
   d.append(ok,x);
   document.body.appendChild(d);
 }
-if('serviceWorker' in navigator)addEventListener('load',()=>{
-  /* controllerchange se déclenche aussi à la toute première visite, quand le
-     service worker prend la main sans qu'aucune version n'ait été remplacée. */
-  let avaitDeja=!!navigator.serviceWorker.controller;
-  navigator.serviceWorker.addEventListener('controllerchange',()=>{
-    if(avaitDeja)banniereMaj(); else avaitDeja=true;
-  });
-  /* Résolu depuis le document : dans un module, un chemin relatif se lirait
-     par rapport à /js/ et viserait un fichier qui n'existe pas. */
-  navigator.serviceWorker.register(new URL('sw.js',document.baseURI)).catch(()=>{});
-});
+/* La page enregistre le service worker et signale ici qu'une version en a
+   remplacé une autre. Le drapeau couvre le cas où elle a signalé avant que ce
+   module ne soit chargé. */
+addEventListener('sw-maj',banniereMaj);
+if(window.__majDispo)banniereMaj();
 
 /* démarrage */
 (async function(){

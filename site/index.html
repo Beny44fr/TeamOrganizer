@@ -23,5 +23,23 @@
 <body>
 <div id="app"></div>
 <script type="module" src="js/main.js"></script>
+<script>
+/* Service worker : l'application reste utilisable au gymnase, sans réseau.
+   Enregistré ici, en script classique, et non depuis un module : le chemin s'y
+   résout par rapport au document, comme attendu. Quand une version en remplace
+   une autre, on prévient l'application, qui propose de recharger. */
+(function(){
+  if(!('serviceWorker' in navigator))return;
+  var avaitDeja=!!navigator.serviceWorker.controller;
+  navigator.serviceWorker.addEventListener('controllerchange',function(){
+    if(!avaitDeja){avaitDeja=true;return}
+    window.__majDispo=true;
+    window.dispatchEvent(new CustomEvent('sw-maj'));
+  });
+  window.addEventListener('load',function(){
+    navigator.serviceWorker.register('sw.js').catch(function(){});
+  });
+})();
+</script>
 </body>
 </html>
